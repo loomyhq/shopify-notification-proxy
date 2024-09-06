@@ -1,0 +1,6 @@
+# Only what the Dockerfile copies reaches the build context.
+*
+!mix.exs
+!mix.lock
+!config/
+!lib/
