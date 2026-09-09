@@ -51,6 +51,7 @@ audit:elixir:
   variables:
     MIX_ENV: "test"
   script:
+    - mix deps.unlock --check-unused
     - mix hex.audit
     - mix deps.audit
 
