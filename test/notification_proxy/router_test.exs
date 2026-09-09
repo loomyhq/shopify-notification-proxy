@@ -77,6 +77,10 @@ defmodule NotificationProxy.RouterTest do
     assert post_webhook(String.duplicate("a", 1_000_001), nil).status == 413
   end
 
+  test "answers 200 on the health check" do
+    assert Router.call(conn(:get, "/api/health"), Router.init([])).status == 200
+  end
+
   test "answers 404 on any other route" do
     assert Router.call(conn(:get, "/"), Router.init([])).status == 404
   end

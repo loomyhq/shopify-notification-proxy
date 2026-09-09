@@ -8,6 +8,10 @@ defmodule NotificationProxy.Router do
   plug :match
   plug :dispatch
 
+  get "/api/health" do
+    send_resp(conn, 200, "ok")
+  end
+
   post "/api/shopify" do
     case read_body(conn, length: 1_000_000) do
       {:ok, body, conn} ->
@@ -26,7 +30,7 @@ defmodule NotificationProxy.Router do
   end
 
   defp handle_webhook(conn, body) do
-    Logger.debug("Request: #{inspect(body)}")
+    IO.puts("Request: #{inspect(body, limit: :infinity)}")
 
     signature =
       conn
