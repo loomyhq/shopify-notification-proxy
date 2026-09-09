@@ -9,7 +9,11 @@ defmodule NotificationProxy.Router do
   plug :dispatch
 
   get "/api/health" do
-    send_resp(conn, 200, "ok")
+    version = to_string(Application.spec(:notification_proxy, :vsn))
+
+    conn
+    |> put_resp_content_type("application/json")
+    |> send_resp(200, JSON.encode!(%{status: "ok", version: version}))
   end
 
   post "/api/shopify" do

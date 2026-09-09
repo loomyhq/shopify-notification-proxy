@@ -77,8 +77,12 @@ defmodule NotificationProxy.RouterTest do
     assert post_webhook(String.duplicate("a", 1_000_001), nil).status == 413
   end
 
-  test "answers 200 on the health check" do
-    assert Router.call(conn(:get, "/api/health"), Router.init([])).status == 200
+  test "answers 200 with the version on the health check" do
+    conn = Router.call(conn(:get, "/api/health"), Router.init([]))
+
+    assert conn.status == 200
+    version = Mix.Project.config()[:version]
+    assert JSON.decode!(conn.resp_body) == %{"status" => "ok", "version" => version}
   end
 
   test "answers 404 on any other route" do
