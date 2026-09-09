@@ -34,8 +34,6 @@ defmodule NotificationProxy.Router do
   end
 
   defp handle_webhook(conn, body) do
-    IO.puts("Request: #{inspect(body, limit: :infinity)}")
-
     signature =
       conn
       |> get_req_header("x-shopify-hmac-sha256")
