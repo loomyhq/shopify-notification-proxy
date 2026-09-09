@@ -21,6 +21,7 @@ defmodule NotificationProxy.MixProject do
   defp deps do
     [
       {:bandit, "~> 1.12"},
+      {:env_guard, "~> 2.0"},
       {:plug, "~> 1.20"},
       {:req, "~> 0.7"},
       {:credo, "~> 1.7", only: [:dev, :test], runtime: false},
