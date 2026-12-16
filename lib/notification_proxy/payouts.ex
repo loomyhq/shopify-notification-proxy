@@ -29,9 +29,9 @@ defmodule NotificationProxy.Payouts do
   def handle_info(:poll, seen) do
     schedule_poll(@interval)
 
-    case Shopify.paid_payouts() do
-      {:ok, payouts} ->
-        {:noreply, remember(seen, payouts)}
+    case Shopify.payouts() do
+      {:ok, paid, outstanding} ->
+        {:noreply, remember(seen, paid, outstanding)}
 
       {:error, reason} ->
         Logger.error("Fetching Shopify payouts failed: #{inspect(reason)}")
@@ -45,19 +45,24 @@ defmodule NotificationProxy.Payouts do
   end
 
   # The first successful poll only records what already exists, so nothing old is announced.
-  defp remember(nil, payouts) do
+  @spec remember(MapSet.t() | nil, [%{id: String.t(), amount: String.t()}], String.t()) ::
+          MapSet.t()
+  defp remember(nil, payouts, _outstanding) do
     MapSet.new(payouts, & &1.id)
   end
 
   # Remember the old payouts we saw (in memory).
-  defp remember(seen, payouts) do
+  defp remember(seen, payouts, outstanding) do
     new = Enum.reject(payouts, &(&1.id in seen))
-    announced = Enum.filter(new, &(announce(&1) == :ok))
+    announced = Enum.filter(new, &(announce(&1, outstanding) == :ok))
     MapSet.union(seen, MapSet.new(announced, & &1.id))
   end
 
-  # Announce the new payout on Slack.
-  defp announce(payout) do
-    Slack.post("Shopify payout €#{payout.amount}. Centjes rapen! 🥳💸")
+  # Announce the new payout on Slack, with the total Shopify has not deposited yet.
+  @spec announce(%{id: String.t(), amount: String.t()}, String.t()) :: :ok | :error
+  defp announce(payout, outstanding) do
+    Slack.post(
+      "Shopify payout €#{payout.amount}. Centjes rapen! 🥳💸\nNog onderweg: €#{outstanding}"
+    )
   end
 end

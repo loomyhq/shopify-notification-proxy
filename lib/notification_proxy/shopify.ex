@@ -14,9 +14,16 @@ defmodule NotificationProxy.Shopify do
     Plug.Crypto.secure_compare(digest, signature)
   end
 
-  @doc "Returns the most recent payouts that have been paid out, newest first."
-  @spec paid_payouts :: {:ok, [%{id: String.t(), amount: String.t()}]} | {:error, term}
-  def paid_payouts do
+  @doc """
+  Returns the paid-out payouts among the ten most recent, newest first, and the total of those not yet deposited.
+
+  ## Examples
+
+      iex> NotificationProxy.Shopify.payouts()
+      {:ok, [%{id: "gid://shopify/ShopifyPaymentsPayout/2", amount: "30.5"}], "35.25"}
+  """
+  @spec payouts :: {:ok, [%{id: String.t(), amount: String.t()}], String.t()} | {:error, term}
+  def payouts do
     shop = Application.fetch_env!(:notification_proxy, :shopify_shop)
     token = Application.fetch_env!(:notification_proxy, :shopify_api_token)
     url = "https://#{shop}.myshopify.com/admin/api/#{@api_version}/graphql.json"
@@ -36,12 +43,21 @@ defmodule NotificationProxy.Shopify do
     end
   end
 
+  @spec parse(term) :: {:ok, [%{id: String.t(), amount: String.t()}], String.t()} | {:error, term}
   defp parse(%{"data" => %{"shopifyPaymentsAccount" => %{"payouts" => %{"nodes" => nodes}}}}) do
     paid =
       for %{"status" => "PAID", "id" => id, "net" => %{"amount" => amount}} <- nodes,
           do: %{id: id, amount: amount}
 
-    {:ok, paid}
+    # IN_TRANSIT is deprecated, but a payout Shopify still reports that way has not arrived either.
+    outstanding =
+      for %{"status" => status, "net" => %{"amount" => amount}} <- nodes,
+          status in ["SCHEDULED", "IN_TRANSIT"],
+          reduce: Decimal.new(0) do
+        total -> Decimal.add(total, amount)
+      end
+
+    {:ok, paid, Decimal.to_string(outstanding, :normal)}
   end
 
   defp parse(body) do

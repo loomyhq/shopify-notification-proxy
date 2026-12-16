@@ -3,7 +3,8 @@
 Announces Loomy's Shopify activity on Slack:
 
 * `POST /api/shopify` receives Shopify order webhooks, verifies the Shopify signature and announces the order.
-* Every hour it polls the Shopify Admin API and announces every payout that has been paid out since the previous poll.
+* Every hour it polls the Shopify Admin API and announces every payout that has been paid out since the previous poll,
+  together with the total of the payouts that Shopify has scheduled but not yet deposited.
   The first poll runs at boot and only records the payouts that already exist, so payouts paid while the service was down are not announced.
 
 ## Environment variables

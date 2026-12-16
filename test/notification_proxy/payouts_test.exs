@@ -17,12 +17,31 @@ defmodule NotificationProxy.PayoutsTest do
     ])
 
     poll(poller)
-    assert_received {:slack, "Shopify payout €30.5. Centjes rapen! 🥳💸"}
-    assert_received {:slack, "Shopify payout €20.0. Centjes rapen! 🥳💸"}
+    assert_received {:slack, "Shopify payout €30.5. Centjes rapen! 🥳💸\nNog onderweg: €0"}
+    assert_received {:slack, "Shopify payout €20.0. Centjes rapen! 🥳💸\nNog onderweg: €0"}
     refute_received {:slack, _}
 
     poll(poller)
     refute_received {:slack, _}
+  end
+
+  test "reports the total of the payouts that have not been deposited yet" do
+    poller = start_supervised!(Payouts)
+
+    shopify_returns([payout("1", "PAID", "10.0")])
+    poll(poller)
+
+    shopify_returns([
+      payout("6", "SCHEDULED", "15.25"),
+      payout("5", "IN_TRANSIT", "20.0"),
+      payout("4", "FAILED", "99.0"),
+      payout("3", "CANCELED", "99.0"),
+      payout("2", "PAID", "30.5"),
+      payout("1", "PAID", "10.0")
+    ])
+
+    poll(poller)
+    assert_received {:slack, "Shopify payout €30.5. Centjes rapen! 🥳💸\nNog onderweg: €35.25"}
   end
 
   test "remembers payouts that have dropped out of the most recent ten" do
@@ -63,7 +82,7 @@ defmodule NotificationProxy.PayoutsTest do
 
     shopify_returns([payout("2", "PAID", "20.0"), payout("1", "PAID", "10.0")])
     poll(poller)
-    assert_received {:slack, "Shopify payout €20.0. Centjes rapen! 🥳💸"}
+    assert_received {:slack, "Shopify payout €20.0. Centjes rapen! 🥳💸\nNog onderweg: €0"}
     refute_received {:slack, _}
   end
 
@@ -79,11 +98,11 @@ defmodule NotificationProxy.PayoutsTest do
     )
 
     poll(poller)
-    assert_received {:slack, "Shopify payout €20.0. Centjes rapen! 🥳💸"}
+    assert_received {:slack, "Shopify payout €20.0. Centjes rapen! 🥳💸\nNog onderweg: €0"}
 
     shopify_returns([payout("2", "PAID", "20.0"), payout("1", "PAID", "10.0")])
     poll(poller)
-    assert_received {:slack, "Shopify payout €20.0. Centjes rapen! 🥳💸"}
+    assert_received {:slack, "Shopify payout €20.0. Centjes rapen! 🥳💸\nNog onderweg: €0"}
 
     poll(poller)
     refute_received {:slack, _}
