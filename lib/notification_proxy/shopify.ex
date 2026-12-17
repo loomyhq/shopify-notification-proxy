@@ -3,7 +3,7 @@ defmodule NotificationProxy.Shopify do
 
   @api_version "2026-07"
   @payouts_query """
-  { shopifyPaymentsAccount { payouts(first: 10, reverse: true) { nodes { id status net { amount } } } } }
+  { shopifyPaymentsAccount { balance { amount } payouts(first: 10, reverse: true) { nodes { id status net { amount } } } } }
   """
 
   @doc "Checks the HMAC-SHA256 signature Shopify sends with every webhook against the raw request body."
@@ -44,16 +44,24 @@ defmodule NotificationProxy.Shopify do
   end
 
   @spec parse(term) :: {:ok, [%{id: String.t(), amount: String.t()}], String.t()} | {:error, term}
-  defp parse(%{"data" => %{"shopifyPaymentsAccount" => %{"payouts" => %{"nodes" => nodes}}}}) do
+  defp parse(%{
+         "data" => %{
+           "shopifyPaymentsAccount" => %{"balance" => balance, "payouts" => %{"nodes" => nodes}}
+         }
+       }) do
     paid =
       for %{"status" => "PAID", "id" => id, "net" => %{"amount" => amount}} <- nodes,
           do: %{id: id, amount: amount}
 
+    # The balance holds the money no payout includes yet, so add the payouts on their way to the bank.
     # IN_TRANSIT is deprecated, but a payout Shopify still reports that way has not arrived either.
-    outstanding =
-      for %{"status" => status, "net" => %{"amount" => amount}} <- nodes,
+    on_the_way =
+      for %{"status" => status, "net" => net} <- nodes,
           status in ["SCHEDULED", "IN_TRANSIT"],
-          reduce: Decimal.new(0) do
+          do: net
+
+    outstanding =
+      for %{"amount" => amount} <- balance ++ on_the_way, reduce: Decimal.new(0) do
         total -> Decimal.add(total, amount)
       end
 

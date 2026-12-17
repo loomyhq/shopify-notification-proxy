@@ -25,23 +25,26 @@ defmodule NotificationProxy.PayoutsTest do
     refute_received {:slack, _}
   end
 
-  test "reports the total of the payouts that have not been deposited yet" do
+  test "reports the balance plus the payouts that have not been deposited yet" do
     poller = start_supervised!(Payouts)
 
     shopify_returns([payout("1", "PAID", "10.0")])
     poll(poller)
 
-    shopify_returns([
-      payout("6", "SCHEDULED", "15.25"),
-      payout("5", "IN_TRANSIT", "20.0"),
-      payout("4", "FAILED", "99.0"),
-      payout("3", "CANCELED", "99.0"),
-      payout("2", "PAID", "30.5"),
-      payout("1", "PAID", "10.0")
-    ])
+    shopify_returns(
+      [
+        payout("6", "SCHEDULED", "15.25"),
+        payout("5", "IN_TRANSIT", "20.0"),
+        payout("4", "FAILED", "99.0"),
+        payout("3", "CANCELED", "99.0"),
+        payout("2", "PAID", "30.5"),
+        payout("1", "PAID", "10.0")
+      ],
+      balance: ["700.0"]
+    )
 
     poll(poller)
-    assert_received {:slack, "Shopify payout €30.5. Centjes rapen! 🥳💸\nNog onderweg: €35.25"}
+    assert_received {:slack, "Shopify payout €30.5. Centjes rapen! 🥳💸\nNog onderweg: €735.25"}
   end
 
   test "remembers payouts that have dropped out of the most recent ten" do
@@ -119,13 +122,16 @@ defmodule NotificationProxy.PayoutsTest do
   defp shopify_returns(nodes, opts \\ []) do
     test = self()
     slack_status = Keyword.get(opts, :slack_status, 200)
+    balance = for amount <- Keyword.get(opts, :balance, []), do: %{"amount" => amount}
 
     Req.Test.stub(NotificationProxy.HTTP, fn
       %{host: "test-shop.myshopify.com", request_path: "/admin/api/2026-07/graphql.json"} = conn ->
         assert Plug.Conn.get_req_header(conn, "x-shopify-access-token") == ["test-token"]
 
         Req.Test.json(conn, %{
-          "data" => %{"shopifyPaymentsAccount" => %{"payouts" => %{"nodes" => nodes}}}
+          "data" => %{
+            "shopifyPaymentsAccount" => %{"balance" => balance, "payouts" => %{"nodes" => nodes}}
+          }
         })
 
       %{host: "hooks.slack.com"} = conn ->
